@@ -57,7 +57,7 @@ export const toys = {
     show();
   },
   orbs(el, { menu }) {
-    el.innerHTML = `<div class="keys"><kbd>Ctrl</kbd><kbd>Space</kbd><button class="btn on" type="button">Or tap to open it</button></div><p style="margin-top:24px;max-width:54ch">It works anywhere on this page. Work is a folder, so it opens a second ring, just like in the app.</p>`;
+    el.innerHTML = `<div class="keys"><kbd>Ctrl</kbd><kbd>Space</kbd><button class="btn on" type="button"><span>Or tap</span> to open it</button></div><p style="margin-top:24px;max-width:54ch">It works anywhere on this page. Work is a folder, so it opens a second ring, just like in the app.</p>`;
     $(el, 'button').onclick = menu;
   },
   cycle(el) {

@@ -39,13 +39,13 @@ function icon(id, mat, dark) {
   return g;
 }
 
-export function createWheel(canvas, projects, { onSelect, onOpen, still }) {
+export function createWheel(canvas, projects, { onSelect, onOpen, still, small, onTouch, buzz }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.NoToneMapping;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.42;
-  const sun = new THREE.DirectionalLight('#fff', 2.1); sun.position.set(-4, 6, 9); sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); sun.shadow.radius = 5;
+  const sun = new THREE.DirectionalLight('#fff', 2.1); sun.position.set(-4, 6, 9); sun.castShadow = true; sun.shadow.mapSize.set(small ? 1024 : 1536, small ? 1024 : 1536); sun.shadow.radius = 5;
   Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 24 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
   scene.add(sun, new THREE.HemisphereLight('#fff', '#ffc21f', 0.75));
 
@@ -65,9 +65,9 @@ export function createWheel(canvas, projects, { onSelect, onOpen, still }) {
   const arrow = new THREE.Mesh(extrude(needle, 0.1, 0.03), white); arrow.position.z = 0.55; arrow.castShadow = true; tilt.add(arrow);
   const cap = new THREE.Mesh(new THREE.SphereGeometry(0.52, 48, 24, 0, TAU, 0, UP), white); cap.rotation.x = UP; cap.scale.y = 0.42; cap.position.z = 0.5; cap.castShadow = true; tilt.add(cap);
 
-  let ang = still ? UP : UP - TAU * 1.25, vel = 0, target = UP, sel = -1, hover = -1, drag = null, px = 0, py = 0, sx = 0, sy = 0, prog = 0, raf = 0, free = !still, seen = true, last = 0, intro = still ? 1 : 0;
+  let ang = still ? UP : UP - TAU * 1.25, vel = 0, target = UP, sel = -1, hover = -1, drag = null, px = 0, py = 0, sx = 0, sy = 0, prog = 0, raf = 0, free = !still, seen = true, last = 0, thumb = false, touch = null, intro = still ? 1 : 0;
   const at = (a) => ((Math.round((a - UP) / (half * 2)) % n) + n) % n, nearest = () => at(ang);
-  const choose = (i, user) => { if (i === sel) return; sel = i; onSelect(i, user); };
+  const choose = (i, user) => { if (i === sel) return; sel = i; onSelect(i, user); if (thumb) buzz?.(); };
   const goTo = (i) => { vel = 0; free = false; const want = UP + i * half * 2; target = ang + mod(want - ang); choose(i, true); wake(); };
   const wake = () => { if (!raf && seen) { last = performance.now(); raf = requestAnimationFrame(tick); } };
 
@@ -93,17 +93,34 @@ export function createWheel(canvas, projects, { onSelect, onOpen, still }) {
   const local = (e) => { const b = canvas.getBoundingClientRect(); v.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1); return b; };
   const hit = (e) => { local(e); ray.setFromCamera(v, cam); const h = ray.intersectObjects(slices.map((s) => s.m))[0]; return h ? h.object.userData.i : -1; };
   const angleAt = (e) => { const b = local(e); c.set(0, 0, 0).applyMatrix4(tilt.matrixWorld).project(cam); return Math.atan2((v.y - c.y) * b.height, (v.x - c.x) * b.width); };
-  canvas.addEventListener('pointerdown', (e) => { if (e.button || hit(e) < 0) return; drag = { a: angleAt(e), t: performance.now(), x: e.clientX, y: e.clientY, moved: 0, i: hit(e) }; vel = 0; free = false; canvas.setPointerCapture(e.pointerId); canvas.classList.add('grab'); wake(); });
+  const grab = (e, i) => { drag = { a: angleAt(e), t: performance.now(), x: e.clientX, y: e.clientY, moved: 0, i }; vel = 0; free = false; canvas.classList.add('grab'); wake(); };
+  const turn = (e) => { const a = angleAt(e), d = mod(a - drag.a), t = performance.now(), dt = Math.max(1, t - drag.t) / 1000; ang += d; vel = vel * 0.6 + (d / dt) * 0.4; drag.a = a; drag.t = t; drag.moved = Math.max(drag.moved, Math.hypot(e.clientX - drag.x, e.clientY - drag.y)); wake(); };
+  canvas.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' || e.button || hit(e) < 0) return; thumb = false; grab(e, hit(e)); canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', (e) => {
-    if (drag) { const a = angleAt(e), d = mod(a - drag.a), t = performance.now(), dt = Math.max(1, t - drag.t) / 1000; ang += d; vel = vel * 0.6 + (d / dt) * 0.4; drag.a = a; drag.t = t; drag.moved = Math.max(drag.moved, Math.hypot(e.clientX - drag.x, e.clientY - drag.y)); wake(); return; }
+    if (e.pointerType === 'touch') return; if (drag) return turn(e);
     if (e.pointerType === 'mouse') { const h = hit(e); if (h !== hover) { hover = h; canvas.style.cursor = h < 0 ? '' : 'grab'; wake(); } }
   });
   const drop = (e) => { if (!drag) return; const d = drag; drag = null; canvas.classList.remove('grab'); if (performance.now() - d.t > 80) vel = 0; vel = Math.max(-16, Math.min(16, vel)); target = UP + Math.round((ang - UP) / (half * 2)) * half * 2; free = true; if (e.type === 'pointerup' && d.moved < 6) { vel = 0; d.i === sel ? onOpen(d.i) : goTo(d.i); } wake(); };
-  canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop);
+  const mice = (e) => { if (e.pointerType !== 'touch') drop(e); }; canvas.addEventListener('pointerup', mice); canvas.addEventListener('pointercancel', mice);
+  // Fingers. The first move decides: along the rim turns the wheel, towards or away from the middle scrolls the page.
+  // Safari only lets a page keep the gesture if that very first move is claimed.
+  const along = (t) => {
+    const b = canvas.getBoundingClientRect(); c.set(0, 0, 0).applyMatrix4(tilt.matrixWorld).project(cam); const rx = touch.x - (b.left + (c.x + 1) * b.width / 2), ry = touch.y - (b.top + (1 - c.y) * b.height / 2), dx = t.clientX - touch.x, dy = t.clientY - touch.y;
+    return Math.abs(dx) > Math.abs(dy) || Math.abs(rx * dy - ry * dx) > 0.7 * Math.hypot(rx, ry) * Math.hypot(dx, dy);
+  };
+  const let_go = (type) => { touch = null; drop({ type }); };
+  canvas.addEventListener('touchstart', (e) => { if (e.touches.length > 1) { if (touch) let_go('cancel'); return; } const t = e.touches[0], i = hit(t); if (i < 0) return; touch = { x: t.clientX, y: t.clientY, spin: false }; thumb = true; grab(t, i); }, { passive: true });
+  canvas.addEventListener('touchmove', (e) => {
+    if (!touch) return; const t = e.touches[0];
+    if (!touch.spin) { if (t.clientX === touch.x && t.clientY === touch.y) return; if (!e.cancelable || !along(t)) return let_go('cancel'); touch.spin = true; }
+    if (e.cancelable) e.preventDefault(); turn(t); if (drag.moved > 20) onTouch?.();
+  }, { passive: false });
+  canvas.addEventListener('touchend', (e) => { if (!touch) return; if (e.cancelable) e.preventDefault(); let_go('pointerup'); });
+  canvas.addEventListener('touchcancel', () => { if (touch) let_go('cancel'); });
   canvas.addEventListener('pointerleave', () => { hover = -1; wake(); });
   if (!still) addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; px = (e.clientX / innerWidth) * 2 - 1; py = (e.clientY / innerHeight) * 2 - 1; wake(); }, { passive: true });
-  const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h, false); cam.aspect = w / h; cam.position.set(0, 0, 13.4 * Math.max(1, 1.04 / cam.aspect)); cam.updateProjectionMatrix(); wake(); };
+  const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h, false); cam.aspect = w / h; cam.position.set(0, 0, (small ? 12.5 : 13.4) * Math.max(1, 1.04 / cam.aspect)); cam.updateProjectionMatrix(); wake(); };
   new ResizeObserver(size).observe(canvas); size();
   new IntersectionObserver(([x]) => { seen = x.isIntersecting; if (seen) wake(); }).observe(canvas);
-  return { goTo, step: (d) => goTo((sel + d + n) % n), spin: () => { free = true; vel = (Math.random() < 0.5 ? -1 : 1) * (9 + Math.random() * 6); wake(); }, scroll: (p) => { prog = p; wake(); } };
+  return { goTo, step: (d) => goTo((sel + d + n) % n), spin: () => { free = true; vel = (Math.random() < 0.5 ? -1 : 1) * (9 + Math.random() * 6); wake(); }, scroll: (p) => { prog = p; wake(); }, tilt: (x, y) => { px = x; py = y; if (prog < 0.98) wake(); } };
 }

@@ -1,9 +1,17 @@
 import '@fontsource-variable/gabarito'; import '@fontsource-variable/onest'; import './style.css';
 import gsap from 'gsap'; import { ScrollTrigger } from 'gsap/ScrollTrigger'; import Lenis from 'lenis';
-import { projects, skills } from './data.js'; import { toys } from './toys.js'; import { createRain } from './rain.js';
+import { projects, skills } from './data.js'; import { toys } from './toys.js'; import { createRain } from './rain.js'; import { buzz, deck, slideOver, slidePick, swipe, tilt } from './touch.js';
 gsap.registerPlugin(ScrollTrigger);
 const $ = (s, r = document) => r.querySelector(s), root = document.documentElement;
-const still = matchMedia('(prefers-reduced-motion:reduce)').matches; root.classList.toggle('still', still);
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+// The device setting decides, unless the visitor turned motion on here
+let saved = null; try { saved = localStorage.getItem('motion'); } catch {}
+const still = calm && saved !== 'on'; root.classList.toggle('still', still);
+const [mOn, mOff] = document.querySelectorAll('.motion'); mOn.hidden = !still; mOff.hidden = !calm || still;
+mOn.onclick = () => { try { localStorage.setItem('motion', 'on'); } catch {} location.reload(); }; mOff.onclick = () => { try { localStorage.removeItem('motion'); } catch {} location.reload(); };
+// phones and tablets
+const small = matchMedia('(max-width:900px),(hover:none)'); const finger = matchMedia('(hover:none)').matches; root.classList.toggle('finger', finger);
+document.addEventListener('touchstart', () => {}, { passive: true }); // lets Safari show pressed states
 const by = Object.fromEntries(projects.map((p) => [p.id, p]));
 const paint = (el, p) => { el.style.setProperty('--c', p.color); el.style.setProperty('--on', p.on); };
 
@@ -24,16 +32,18 @@ const opens = (p) => {
   const links = [[p.demo, p.live ? 'Open the demo' : 'Open the live demo']]; if (p.live) links[p.live.first ? 'unshift' : 'push']([p.live.url, p.live.label]);
   return links.map(([url, label], i) => `<a class="btn${i ? '' : ' on'}" href="${url}">${label}</a>`).join('');
 };
-$('#track').insertAdjacentHTML('beforeend', projects.map((p) => `<article class="card${p.wide ? ' w' : ''}" id="card-${p.id}" style="--c:${p.color};--on:${p.on}"><div class="media">${p.wide ? `<div class="lap">${pic(p.wide)}</div>` : ''}${p.tall ? `<div class="tel">${pic(p.tall)}</div>` : ''}${p.tall2 ? `<div class="tel">${pic(p.tall2)}</div>` : ''}</div><div class="txt"><h3><a href="#${p.id}">${p.name}</a></h3><p class="proof"><b>${p.proof[0]}</b> ${p.proof[1]}</p><p>${p.stack.split(', ').slice(0, 3).join(', ')}</p><div class="more"><div><p>${p.line}</p><div class="row"><a class="btn on" href="#${p.id}">Play with it</a><a class="btn" href="${p.live?.first ? p.live.url : p.demo}">${p.live?.first ? 'Live shop' : 'Live demo'}</a></div></div></div></div></article>`).join('') + '<div class="wip"><h3>Still building:<br>TaxLaw-as-Code India</h3><p>My final-year project, in a team of two. We turn India’s income tax rules for salaried people into code, and use the Z3 solver to prove that the 1961 and 2025 Acts give the same answer.</p><p class="proof"><b>59 of 59</b> wrong AI tax answers caught in a blind test of 120, with 7 false alarms</p></div>');
+$('#track').insertAdjacentHTML('beforeend', '<div class="cards">' + projects.map((p, i) => `<article class="card${p.wide ? ' w' : ''}" id="card-${p.id}" style="--c:${p.color};--on:${p.on};--i:${i}"><div class="media">${p.wide ? `<div class="lap">${pic(p.wide)}</div>` : ''}${p.tall ? `<div class="tel">${pic(p.tall)}</div>` : ''}${p.tall2 ? `<div class="tel">${pic(p.tall2)}</div>` : ''}</div><div class="txt"><h3><a href="#${p.id}">${p.name}</a></h3><p class="proof"><b>${p.proof[0]}</b> ${p.proof[1]}</p><p>${p.stack.split(', ').slice(0, 3).join(', ')}</p><div class="more"><div><p>${p.line}</p><div class="row"><a class="btn on" href="#${p.id}">Play with it</a><a class="btn" href="${p.live?.first ? p.live.url : p.demo}">${p.live?.first ? 'Live shop' : 'Live demo'}</a></div></div></div></div></article>`).join('') + '</div><div class="wip"><h3>Still building:<br>TaxLaw-as-Code India</h3><p>My final-year project, in a team of two. We turn India’s income tax rules for salaried people into code, and use the Z3 solver to prove that the 1961 and 2025 Acts give the same answer.</p><p class="proof"><b>59 of 59</b> wrong AI tax answers caught in a blind test of 120, with 7 false alarms</p></div>');
 
 // skills: scrolling lights them one by one; pointing or tapping takes over
 const mouse = matchMedia('(hover:hover) and (pointer:fine)').matches;
 $('#cloud').innerHTML = skills.map(([s]) => `<button type="button">${s}</button>`).join('');
-const words2 = [...$('#cloud').children], fan = $('#fan'); let lit = -1, mine = false;
+const words2 = [...$('#cloud').children], fan = $('#fan'); let lit = -1, mine = false, peek = null;
+if (finger) { const lens = document.createElement('div'); lens.className = 'lens'; $('#used').before(lens); peek = document.createElement('div'); peek.className = 'peek'; lens.append($('#used'), peek); slideOver($('#cloud'), 'button', (b) => { mine = true; const i = words2.indexOf(b); if (i !== lit) buzz(); light(i); }); }
 function light(i) {
   if (i === lit) return; lit = i; const ids = skills[i].slice(1);
   words2.forEach((b, k) => { b.classList.toggle('lit', k === i); b.setAttribute('aria-pressed', k === i); });
   $('#used').innerHTML = ids.map((id) => `<a href="#${id}" style="--c:${by[id].color};--on:${by[id].on}">${by[id].name}</a>`).join('');
+  if (peek) peek.innerHTML = ids.slice(0, 3).map((id, k, a) => `<a href="#${id}" tabindex="-1" aria-hidden="true" style="--c:${by[id].color};--r:${(k - (a.length - 1) / 2) * 7}deg;--d:${k * 45}ms">${pic(by[id].wide || by[id].tall)}</a>`).join('');
   if (mouse) fan.innerHTML = ids.slice(0, 3).map((id, k, a) => `<div style="--c:${by[id].color};--r:${(k - (a.length - 1) / 2) * 11}deg;--x:${(k - (a.length - 1) / 2) * 62}%;--d:${k * 45}ms">${pic(by[id].wide || by[id].tall)}</div>`).join('');
 }
 words2.forEach((b, i) => { b.onpointerenter = (e) => { if (e.pointerType === 'mouse') { mine = true; light(i); } }; b.onfocus = b.onclick = () => { mine = true; light(i); }; }); light(1);
@@ -48,7 +58,7 @@ function openSheet(id, push = true) {
   const card = $('#card-' + id), r = card.getBoundingClientRect(), grow = !still && document.startViewTransition && !sheet.open && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight;
   if (!grow) return fillSheet(id, push);
   card.style.viewTransitionName = 'proj'; root.classList.add('vt');
-  document.startViewTransition(() => { card.style.viewTransitionName = ''; sheet.style.viewTransitionName = 'proj'; fillSheet(id, push); }).finished.finally(() => { sheet.style.viewTransitionName = ''; root.classList.remove('vt'); });
+  const vt = document.startViewTransition(() => { card.style.viewTransitionName = ''; sheet.style.viewTransitionName = 'proj'; fillSheet(id, push); }); vt.ready.catch(() => {}); vt.finished.catch(() => {}).finally(() => { sheet.style.viewTransitionName = ''; root.classList.remove('vt'); });
 }
 function fillSheet(id, push) {
   const p = by[id], k = projects.indexOf(p), nx = projects[(k + 1) % 6], pv = projects[(k + 5) % 6]; paint(sheet, p);
@@ -75,8 +85,11 @@ const menu = $('#menu'), msvg = $('svg', menu);
 const items = [['Home', 'H', '#ffc21f', '#1c1503', 'top'], ['About', 'A', '#fff', '#1c1503', 'about'], ['Work', 'W', '#ff5a3c', '#230702'], ['Skills', 'S', '#fff', '#1c1503', 'skills'], ['Education', 'E', '#ffc21f', '#1c1503', 'education'], ['Contact', 'C', '#fff', '#1c1503', 'contact']];
 let folder = false;
 function drawMenu() {
-  const ring = (list, n, r0, r1, f, sw, cls) => list.map((t, i) => { const s = slice(i, n, r0, r1, f, sw), [x, y] = at((r0 + r1) / 2, s.mid).split(' '); return `<g tabindex="0" role="button" class="${cls}" data-i="${i}" aria-label="${t[0]}, key ${t[1]}"><path d="${s.d}" fill="${t[2]}"/><text x="${x}" y="${+y - 2}" fill="${t[3]}"${t[0].length > 10 ? ' style="font-size:15px"' : ''}>${t[0]}</text><text x="${x}" y="${+y + 19}" fill="${t[3]}" style="font-size:15px;opacity:.8">${t[1]}</text></g>`; }).join('');
+  const ring = (list, n, r0, r1, f, sw, cls) => list.map((t, i) => { const s = slice(i, n, r0, r1, f, sw), [x, y] = at((r0 + r1) / 2, s.mid).split(' '); return `<g tabindex="0" role="button" class="${cls}" data-i="${i}" aria-label="${t[0]}, key ${t[1]}"><path d="${s.d}" fill="${t[2]}"/><text x="${x}" y="${+y - 2}" fill="${t[3]}"${t[0].length > 10 ? ' style="font-size:15px"' : ''}>${t[0]}</text><text class="kc" x="${x}" y="${+y + 19}" fill="${t[3]}" style="font-size:15px;opacity:.8">${t[1]}</text></g>`; }).join('');
   const outer = projects.map((p) => [p.id === 'parkinsons' ? 'Parkinson’s' : p.name, p.key, p.color, p.on]);
+  // a phone has no room for a second ring, so the projects take the place of the first
+  const tight = innerWidth < 700 || innerHeight < 500; msvg.setAttribute('viewBox', tight ? '-208 -208 416 416' : '-330 -330 660 660');
+  if (tight) { msvg.innerHTML = (folder ? ring(outer, 6, 74, 200, 0, Math.PI * 2, 'out') : ring(items, 6, 74, 200, 0, Math.PI * 2, 'in')) + `<g tabindex="0" role="button" class="hub" aria-label="${folder ? 'Back' : 'Close'}"><circle r="66" fill="#1c1503" stroke="#fff" stroke-width="3"/><text y="6" fill="#fff">${folder ? 'Back' : 'Close'}</text></g>`; return; }
   msvg.innerHTML = ring(items, 6, 74, 200, 0, Math.PI * 2, 'in') + (folder ? ring(outer, 6, 206, 326, Math.PI * 2 / 3 - 1.62, 3.24, 'out') : '') + `<g tabindex="0" role="button" class="hub" aria-label="Close"><circle r="66" fill="#1c1503" stroke="#fff" stroke-width="3"/><text y="6" fill="#fff">${folder ? 'Projects' : 'Close'}</text></g>`;
 }
 const pickItem = (g) => { if (!g) return; const i = +g.dataset.i; if (g.classList.contains('hub')) return folder ? (folder = false, drawMenu()) : menu.close(); if (g.classList.contains('out')) { menu.close(); return openSheet(projects[i].id); } if (!items[i][4]) { folder = !folder; drawMenu(); $('.out', msvg)?.focus(); return; } menu.close(); if (sheet.open) sheet.close(); jump('#' + items[i][4]); };
@@ -84,6 +97,7 @@ function openMenu() { if (menu.open) return menu.close(); folder = false; drawMe
 menu.addEventListener('close', () => { if (!sheet.open) lenis?.start(); });
 menu.addEventListener('click', (e) => { const g = e.target.closest('g'); if (g) pickItem(g); else if (!e.target.closest('p')) menu.close(); });
 menu.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickItem(document.activeElement.closest?.('g')); return; } if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toUpperCase(), o = folder ? projects.findIndex((p) => p.key === k) : -1, i = items.findIndex((t) => t[1] === k); if (o >= 0) pickItem($(`.out[data-i="${o}"]`, msvg)); else if (i >= 0) pickItem($(`.in[data-i="${i}"]`, msvg)); });
+if (finger) { $('p', menu).textContent = 'Tap a slice, or slide your finger round and let go.'; $('#copied').textContent = 'Tap to copy'; slidePick(msvg, pickItem); }
 $('#orb').onclick = openMenu; addEventListener('keydown', (e) => { if (e.ctrlKey && e.code === 'Space') { e.preventDefault(); openMenu(); } });
 
 // copy email
@@ -95,7 +109,7 @@ const select = (i) => { cur = i; paint(pickEl, projects[i]); $('#pname').textCon
 select(0); $('#open').onclick = () => openSheet(projects[cur].id);
 const step = (d) => (wheel ? wheel.step(d) : select((cur + d + 6) % 6)); $('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1);
 $('#spin').onclick = () => (wheel && !still ? wheel.spin() : step(1 + Math.floor(Math.random() * 5)));
-import('./wheel.js').then(({ createWheel }) => { wheel = createWheel($('#wheel'), projects, { onSelect: select, onOpen: (i) => openSheet(projects[i].id), still }); }).catch(() => { $('.stage').innerHTML = `<svg viewBox="-160 -160 320 320" aria-hidden="true">${projects.map((p, i) => `<path fill="${p.color}" stroke="#ffc21f" stroke-width="5" d="${slice(i, 6, 58, 155).d}"/>`).join('')}<circle r="48" fill="#1c1503"/></svg>`; });
+import('./wheel.js').then(({ createWheel }) => { wheel = createWheel($('#wheel'), projects, { onSelect: select, onOpen: (i) => openSheet(projects[i].id), still, small: small.matches, buzz, onTouch: () => root.classList.add('flicked') }); }).catch(() => { $('.stage').innerHTML = `<svg viewBox="-160 -160 320 320" aria-hidden="true">${projects.map((p, i) => `<path fill="${p.color}" stroke="#ffc21f" stroke-width="5" d="${slice(i, 6, 58, 155).d}"/>`).join('')}<circle r="48" fill="#1c1503"/></svg>`; });
 
 // scroll: the intro scene
 function bar(on) { root.style.setProperty('--bar', on ? '#fff' : ''); root.style.setProperty('--bar2', on ? '#1c1503' : ''); }
@@ -117,7 +131,7 @@ if (!still) {
   measure(); const st = ScrollTrigger.create({ trigger: '.intro', start: 'top top', end: 'bottom bottom', onUpdate: (s) => frame(s.progress), onRefresh: (s) => { measure(); frame(s.progress); } }); frame(st.progress);
 }
 const track = $('#track'), mm = gsap.matchMedia();
-mm.add('(min-width:901px) and (hover:hover) and (prefers-reduced-motion:no-preference)', () => {
+mm.add('(min-width:901px) and (hover:hover)', () => { if (still) return;
   const dist = () => track.scrollWidth - innerWidth, lean = gsap.quickTo('.card', 'skewX', { duration: 0.5, ease: 'power3' });
   const tw = gsap.to(track, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: '.work', pin: true, start: 'top top', end: () => '+=' + dist(), scrub: 0.6, invalidateOnRefresh: true, onUpdate: (s) => lean(gsap.utils.clamp(-3, 3, s.getVelocity() / -900)), onScrubComplete: () => lean(0), onLeave: () => lean(0), onLeaveBack: () => lean(0) } });
   gsap.utils.toArray('.card').forEach((c) => gsap.fromTo(c.querySelectorAll('.lap,.tel'), { xPercent: 14 }, { xPercent: -4, ease: 'none', scrollTrigger: { trigger: c, containerAnimation: tw, start: 'left right', end: 'right left', scrub: true } }));
@@ -125,7 +139,8 @@ mm.add('(min-width:901px) and (hover:hover) and (prefers-reduced-motion:no-prefe
   const f = (e) => { const c = e.target.closest('.card'); if (!c || !e.target.matches(':focus-visible')) return; const st = tw.scrollTrigger, y = st.start + Math.min(dist(), Math.max(0, c.offsetLeft - innerWidth * 0.1)); lenis ? lenis.scrollTo(y) : scrollTo(0, y); }; track.addEventListener('focusin', f);
   return () => track.removeEventListener('focusin', f);
 });
-mm.add('(max-width:900px), (hover:none), (prefers-reduced-motion:reduce)', () => { track.classList.add('free'); return () => track.classList.remove('free'); });
+mm.add('(max-width:900px), (hover:none)', () => { if (!still) return deck(track); });
+if (still) track.classList.add('free');
 // the bar is white over the dark and blue sections
 const dark = $('#work'); let over = null;
 const tint = () => { const on = [dark, $('#resume'), ...(still ? [$('#flood')] : [])].some((s) => { const r = s.getBoundingClientRect(); return r.top <= 40 && r.bottom > 40; }); if (on === over) return; over = on; bar(on); };
@@ -134,6 +149,12 @@ addEventListener('scroll', tint, { passive: true }); tint();
 // two resumes: the one you pick comes to the front
 const cvs = [['full-stack', 'Leads with BuildFeed and the clothing shop.'], ['machine learning', 'Leads with HinglishGuard and the tax law project.']], tabs = [...document.querySelectorAll('.tabs button')], pages = [...$('#sheets').children].reverse();
 tabs.forEach((t, i) => { t.onclick = () => { tabs.forEach((x, k) => x.setAttribute('aria-pressed', k === i)); pages.forEach((a, k) => { a.classList.toggle('front', k === i); a.tabIndex = k === i ? 0 : -1; }); $('#cvline').textContent = cvs[i][1]; $('#cvopen').textContent = `Open the ${cvs[i][0]} PDF`; $('#cvopen').href = pages[i].href; }; });
+
+if (finger) { // swipe the pages, or tap the one behind
+  swipe($('#sheets'), () => { tabs[pages[0].classList.contains('front') ? 1 : 0].click(); buzz(); });
+  pages.forEach((a, k) => a.addEventListener('click', (e) => { if (!a.classList.contains('front')) { e.preventDefault(); tabs[k].click(); } }));
+}
+if (finger && !still) { let mx = 0, my = 0; tilt($('#tilt'), (x, y) => { wheel?.tilt(x, y); if (root.classList.contains('away') && Math.abs(x - mx) + Math.abs(y - my) > 0.03) { mx = x; my = y; track.style.setProperty('--mx', x.toFixed(2)); track.style.setProperty('--my', y.toFixed(2)); } }); }
 
 createRain($('#rain'), projects.map((p) => p.color), still);
 
@@ -159,7 +180,7 @@ const name = $('h1'); name.setAttribute('aria-label', 'Agam Singh Bhatia');
 name.querySelectorAll('span').forEach((s) => { s.innerHTML = [...s.textContent].map((c) => `<b aria-hidden="true">${c}</b>`).join(''); });
 if (!still) {
   const hop = (b, dx = 0) => { if (gsap.isTweening(b)) return; gsap.timeline().to(b, { yPercent: -16, rotation: gsap.utils.clamp(-14, 14, dx * 1.2), scaleY: 1.08, duration: 0.16, ease: 'power2.out' }).to(b, { yPercent: 0, rotation: 0, scaleY: 1, duration: 0.95, ease: 'elastic.out(1.1,.38)' }); };
-  name.querySelectorAll('b').forEach((b) => { b.onpointerenter = (e) => hop(b, e.movementX); });
+  name.querySelectorAll('b').forEach((b) => { b.onpointerenter = (e) => hop(b, e.movementX); }); if (finger) slideOver(name, 'b', (b) => hop(b, 6));
 }
 
 if (!still && mouse) {

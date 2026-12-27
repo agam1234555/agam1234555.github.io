@@ -39,5 +39,7 @@ export function createRain(canvas, colors, still) {
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen && !still && !raf) raf = requestAnimationFrame(tick); }).observe(canvas);
   const at = (e) => { const b = canvas.getBoundingClientRect(); px = e.clientX - b.left; py = e.clientY - b.top; if (still) draw(0); };
   const box = canvas.parentElement; box.addEventListener('pointermove', at, { passive: true }); box.addEventListener('pointerdown', at, { passive: true });
+  // a finger keeps turning letters while the page scrolls under it
+  const touch = (e) => at(e.touches[0]); box.addEventListener('touchstart', touch, { passive: true }); box.addEventListener('touchmove', touch, { passive: true }); ['touchend', 'touchcancel'].forEach((n) => box.addEventListener(n, () => { px = -1; }, { passive: true }));
   box.addEventListener('pointerleave', () => { px = -1; }); box.addEventListener('pointercancel', () => { px = -1; });
 }

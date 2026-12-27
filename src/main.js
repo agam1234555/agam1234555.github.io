@@ -1,6 +1,6 @@
 import '@fontsource-variable/gabarito'; import '@fontsource-variable/onest'; import './style.css';
 import gsap from 'gsap'; import { ScrollTrigger } from 'gsap/ScrollTrigger'; import Lenis from 'lenis';
-import { projects, skills } from './data.js'; import { toys } from './toys.js'; import { createRain } from './rain.js'; import { buzz, deck, slideOver, slidePick, swipe, tilt } from './touch.js';
+import { projects, skills } from './data.js'; import { toys } from './toys.js'; import { createFlat } from './flat.js'; import { createRain } from './rain.js'; import { buzz, deck, slideOver, slidePick, swipe, tilt } from './touch.js';
 gsap.registerPlugin(ScrollTrigger);
 const $ = (s, r = document) => r.querySelector(s), root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -109,7 +109,9 @@ const select = (i) => { cur = i; paint(pickEl, projects[i]); $('#pname').textCon
 select(0); $('#open').onclick = () => openSheet(projects[cur].id);
 const step = (d) => (wheel ? wheel.step(d) : select((cur + d + 6) % 6)); $('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1);
 $('#spin').onclick = () => (wheel && !still ? wheel.spin() : step(1 + Math.floor(Math.random() * 5)));
-import('./wheel.js').then(({ createWheel }) => { wheel = createWheel($('#wheel'), projects, { onSelect: select, onOpen: (i) => openSheet(projects[i].id), still, small: small.matches, buzz, onTouch: () => root.classList.add('flicked') }); }).catch(() => { $('.stage').innerHTML = `<svg viewBox="-160 -160 320 320" aria-hidden="true">${projects.map((p, i) => `<path fill="${p.color}" stroke="#ffc21f" stroke-width="5" d="${slice(i, 6, 58, 155).d}"/>`).join('')}<circle r="48" fill="#1c1503"/></svg>`; });
+const wheelOptions = { onSelect: select, onOpen: (i) => openSheet(projects[i].id), still, small: small.matches, buzz, onTouch: () => root.classList.add('flicked') };
+const flatten = () => { wheel = createFlat($('.stage'), projects, slice, wheelOptions); };
+import('./wheel.js').then(({ createWheel }) => { wheel = createWheel($('#wheel'), projects, { ...wheelOptions, onLost: flatten }); }).catch(flatten);
 
 // scroll: the intro scene
 function bar(on) { root.style.setProperty('--bar', on ? '#fff' : ''); root.style.setProperty('--bar2', on ? '#1c1503' : ''); }

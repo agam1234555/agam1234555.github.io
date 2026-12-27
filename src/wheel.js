@@ -39,8 +39,10 @@ function icon(id, mat, dark) {
   return g;
 }
 
-export function createWheel(canvas, projects, { onSelect, onOpen, still, small, onTouch, buzz }) {
+export function createWheel(canvas, projects, { onSelect, onOpen, still, small, onTouch, onLost, buzz }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  // phones drop 3D graphics when memory is short. If it does not come back, the drawn wheel takes over.
+  let back = 0; canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); back = setTimeout(() => { seen = false; onLost?.(); }, 1500); }); canvas.addEventListener('webglcontextrestored', () => { clearTimeout(back); wake(); });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.NoToneMapping;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60);

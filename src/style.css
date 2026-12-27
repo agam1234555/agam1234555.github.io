@@ -24,7 +24,8 @@ a{color:inherit;text-underline-offset:4px}button{font:inherit;color:inherit;back
 .scene{position:sticky;top:0;height:100svh;min-height:600px;overflow:hidden;overflow:clip}
 .mark{position:absolute;top:235vh}
 .stage{position:absolute;inset:0 -9vw 0 36vw;pointer-events:none;will-change:transform}.stage canvas{width:100%;height:100%;display:block;touch-action:pan-y;outline:none;pointer-events:auto}.stage canvas.grab{cursor:grabbing!important}
-.stage>svg{position:absolute;inset:12% 12%;width:76%;height:76%}
+.stage>svg{position:absolute;inset:4%;width:92%;height:92%;pointer-events:none;touch-action:pan-y;-webkit-user-select:none;user-select:none;overflow:visible}.stage>svg [data-i]{pointer-events:auto;cursor:grab}
+#flat .turn{transform:rotate(var(--a,0deg));transition:transform var(--ms,0ms) cubic-bezier(.16,.8,.25,1)}#flat text{font:800 15px "Gabarito Variable",sans-serif;text-anchor:middle;pointer-events:none;transform:rotate(calc(var(--a,0deg)*-1));transition:transform var(--ms,0ms) cubic-bezier(.16,.8,.25,1)}
 .words{position:absolute;left:var(--pad);top:clamp(84px,13vh,150px)}.words span{display:block;width:max-content}
 .words p{font-size:clamp(18px,1.55vw,24px);line-height:1.38;max-width:33ch;margin-top:clamp(20px,3.4vh,38px)}
 .pick{position:absolute;left:var(--pad);bottom:max(26px,4vh);display:flex;align-items:center;gap:8px;z-index:3}

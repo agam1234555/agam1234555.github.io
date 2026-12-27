@@ -1,6 +1,6 @@
 # Agam Singh Bhatia, portfolio
 
-**Live: https://agam1234555.github.io/**
+**Live: https://agambhatia.vercel.app/**
 
 A portfolio you can play with. Spin a 3D wheel to pick a project, scroll through the project cards, and try a small working demo of each one.
 

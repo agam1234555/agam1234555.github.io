@@ -10,11 +10,11 @@ export const momentum = ({ m1, m3, y1, days, total }) => [Math.min(m1 * 4, 30), 
 // The same maths as analyze.ts in the Cycle repository: recent cycles count more, and little history leans on a 29-day average.
 export const forecast = (lens) => {
   const med = (a) => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
-  const md = med(lens), tol = Math.max(3 * 1.4826 * med(lens.map((x) => Math.abs(x - md))), 6), u = lens.filter((x) => Math.abs(x - md) <= tol);
+  const md = med(lens), tol = Math.max(3 * 1.4826 * med(lens.map((x) => Math.abs(x - md))), 10), u = lens.filter((x) => Math.abs(x - md) <= tol);
   const w = u.map((_, i) => 0.5 ** ((u.length - 1 - i) / 4)), W = w.reduce((a, b) => a + b, 0), W2 = w.reduce((a, b) => a + b * b, 0);
   const mean = u.reduce((a, x, i) => a + w[i] * x, 0) / W, V = u.reduce((a, x, i) => a + w[i] * (x - mean) ** 2, 0) / W, ne = (W * W) / W2;
-  const sd = Math.max(1.5, Math.sqrt((ne * V + 48) / (ne + 3)));
-  return { day: Math.round((ne * mean + 87) / (ne + 3)), half: Math.max(1, Math.round(1.28 * sd)), skipped: lens.length - u.length };
+  const sd = Math.max(1.5, Math.sqrt((ne * V + 24) / (Math.max(ne - 1, 0) + 1.5)));
+  return { day: Math.round((ne * mean + 87) / (ne + 3)), half: Math.max(1, Math.round(1.28 * sd * Math.sqrt(1 + 1 / (ne + 3)))), skipped: lens.length - u.length };
 };
 
 export const toys = {
